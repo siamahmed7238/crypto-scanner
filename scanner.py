@@ -2,22 +2,30 @@ import requests
 import json
 from datetime import datetime
 
-SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+# OKX-এর সিম্বল ফরম্যাট কিছুটা আলাদা
+SYMBOLS = [
+    {"okx": "BTC-USDT-SWAP", "display": "BTCUSDT"},
+    {"okx": "ETH-USDT-SWAP", "display": "ETHUSDT"},
+    {"okx": "SOL-USDT-SWAP", "display": "SOLUSDT"}
+]
 
-def fetch_data(symbol):
-    data = {}
+def fetch_data(okx_symbol, display_symbol):
+    data = {"openInterest": 0, "fundingRate": 0}
     try:
-        # Open Interest
-        oi_url = f"https://fapi.binance.com/fapi/v1/openInterest?symbol={symbol}"
+        # OKX থেকে Open Interest আনা
+        oi_url = f"https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId={okx_symbol}"
         oi_res = requests.get(oi_url, timeout=10).json()
-        data["openInterest"] = float(oi_res.get("openInterest", 0))
+        if oi_res.get("code") == "0" and oi_res.get("data"):
+            data["openInterest"] = float(oi_res["data"][0]["oi"])
         
-        # Funding Rate
-        fr_url = f"https://fapi.binance.com/fapi/v1/premiumIndex?symbol={symbol}"
+        # OKX থেকে Funding Rate আনা
+        fr_url = f"https://www.okx.com/api/v5/public/funding-rate?instId={okx_symbol}"
         fr_res = requests.get(fr_url, timeout=10).json()
-        data["fundingRate"] = float(fr_res.get("lastFundingRate", 0))
+        if fr_res.get("code") == "0" and fr_res.get("data"):
+            data["fundingRate"] = float(fr_res["data"][0]["fundingRate"])
+            
     except Exception as e:
-        print(f"Error: {e}")
+        print(f"Error fetching {display_symbol}: {e}")
     return data
 
 def main():
@@ -26,9 +34,10 @@ def main():
         "symbols": {}
     }
     
-    for sym in SYMBOLS:
-        results["symbols"][sym] = fetch_data(sym)
-        results["symbols"][sym]["signal"] = "NEUTRAL"
+    for item in SYMBOLS:
+        fetched = fetch_data(item["okx"], item["display"])
+        fetched["signal"] = "NEUTRAL"
+        results["symbols"][item["display"]] = fetched
     
     with open("data.json", "w") as f:
         json.dump(results, f, indent=2)
