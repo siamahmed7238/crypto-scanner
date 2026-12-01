@@ -2,7 +2,6 @@ import requests
 import json
 from datetime import datetime
 
-# OKX-এর সিম্বল ফরম্যাট কিছুটা আলাদা
 SYMBOLS = [
     {"okx": "BTC-USDT-SWAP", "display": "BTCUSDT"},
     {"okx": "ETH-USDT-SWAP", "display": "ETHUSDT"},
@@ -10,19 +9,28 @@ SYMBOLS = [
 ]
 
 def fetch_data(okx_symbol, display_symbol):
-    data = {"openInterest": 0, "fundingRate": 0}
+    data = {"openInterest": 0, "fundingRate": 0, "signal": "NEUTRAL"}
     try:
-        # OKX থেকে Open Interest আনা
+        # Open Interest
         oi_url = f"https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId={okx_symbol}"
         oi_res = requests.get(oi_url, timeout=10).json()
         if oi_res.get("code") == "0" and oi_res.get("data"):
             data["openInterest"] = float(oi_res["data"][0]["oi"])
         
-        # OKX থেকে Funding Rate আনা
+        # Funding Rate & Signal Logic
         fr_url = f"https://www.okx.com/api/v5/public/funding-rate?instId={okx_symbol}"
         fr_res = requests.get(fr_url, timeout=10).json()
         if fr_res.get("code") == "0" and fr_res.get("data"):
-            data["fundingRate"] = float(fr_res["data"][0]["fundingRate"])
+            fr = float(fr_res["data"][0]["fundingRate"])
+            data["fundingRate"] = fr
+            
+            # সিগন্যাল লজিক (০.০০৫% বা ০.০০০৫ এর বেশি হলে)
+            if fr > 0.0005:
+                data["signal"] = "BEARISH"
+            elif fr < -0.0005:
+                data["signal"] = "BULLISH"
+            else:
+                data["signal"] = "NEUTRAL"
             
     except Exception as e:
         print(f"Error fetching {display_symbol}: {e}")
@@ -35,9 +43,7 @@ def main():
     }
     
     for item in SYMBOLS:
-        fetched = fetch_data(item["okx"], item["display"])
-        fetched["signal"] = "NEUTRAL"
-        results["symbols"][item["display"]] = fetched
+        results["symbols"][item["display"]] = fetch_data(item["okx"], item["display"])
     
     with open("data.json", "w") as f:
         json.dump(results, f, indent=2)
