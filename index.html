@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BTC Intelligence Scanner</title>
-<!-- TradingView Chart Library Added -->
-<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<!-- TradingView Advanced Chart Library Added -->
+<script src="https://s3.tradingview.com/tv.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#101722;--panel:#192433;--line:#2b394b;--muted:#9aabc0;--green:#28c58b;--red:#f05b70;--yellow:#f2c14e}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef4fb;font:15px system-ui,Arial,sans-serif}
@@ -26,8 +26,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:8px 4px;bord
 footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max-width:900px;margin:auto}
 @media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* New Styles for Chart & Toggle */
-#chart-container { width: 100%; height: 300px; border-radius: 8px; margin-top: 10px; overflow: hidden; }
+/* TradingView Chart Container */
+#tradingview_widget { width: 100%; height: 450px; border-radius: 8px; margin-top: 10px; overflow: hidden; background: #131e2b; }
+
 .switch { position: relative; display: inline-block; width: 34px; height: 20px; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #4b5563; border-radius: 20px; transition: .3s; }
@@ -57,10 +58,10 @@ input:checked + .slider:before { transform: translateX(14px); }
  <div class="bar"><span id="scorebar"></span></div><div class="note" id="reason" style="margin-top:10px">Score will appear after data loads.</div>
 </section>
 
-<!-- New Chart Panel -->
+<!-- TradingView Advanced Chart Panel -->
 <section class="panel">
- <h2>Live Price Action (1m)</h2>
- <div id="chart-container"></div>
+ <h2>Advanced Chart (TradingView)</h2>
+ <div id="tradingview_widget"></div>
 </section>
 
 <section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
@@ -87,20 +88,28 @@ const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
 let socket=null,liqs=[],lastSymbol='',lastData={},refreshInterval=null;
 
-// --- CHART SETUP ---
-const chartContainer = document.getElementById('chart-container');
-const chart = LightweightCharts.createChart(chartContainer, {
-    width: chartContainer.clientWidth,
-    height: 300,
-    layout: { background: { color: '#192433' }, textColor: '#9aabc0' },
-    grid: { vertLines: { color: '#2b394b' }, horzLines: { color: '#2b394b' } },
-    timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#2b394b' },
-});
-const candleSeries = chart.addCandlestickSeries({
-    upColor: '#28c58b', downColor: '#f05b70', borderVisible: false,
-    wickUpColor: '#28c58b', wickDownColor: '#f05b70',
-});
-window.addEventListener('resize', () => chart.applyOptions({ width: chartContainer.clientWidth }));
+// --- TRADINGVIEW ADVANCED CHART SETUP ---
+function initTradingViewChart(symbol) {
+    // Binance এর জন্য সিম্বল ফরম্যাট (যেমন: BINANCE:BTCUSDT)
+    const tvSymbol = "BINANCE:" + symbol.toUpperCase();
+    document.getElementById('tradingview_widget').innerHTML = ''; // আগের চার্ট ক্লিয়ার করা
+
+    new TradingView.widget({
+        "autosize": true,
+        "symbol": tvSymbol,
+        "interval": "15", // ডিফল্ট ১৫ মিনিট
+        "timezone": "Etc/UTC",
+        "theme": "dark",
+        "style": "1",
+        "locale": "en",
+        "enable_publishing": false,
+        "withdateranges": true,
+        "hide_side_toolbar": false, // এটি false করলে ড্রয়িং টুলস দেখা যাবে
+        "allow_symbol_change": false,
+        "save_image": false,
+        "container_id": "tradingview_widget"
+    });
+}
 
 async function get(url){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function settled(url){try{return {ok:true,data:await get(url)}}catch(error){return {ok:false,error:error.message}}}
@@ -121,8 +130,12 @@ function setMetric(id,n,note,formatter=fmt){
 
 async function load(){
  const sym=$('symbol').value.trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g. BTCUSDT');return}
+ if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g., BTCUSDT');return}
  $('symbolTitle').textContent=sym;$('conn').textContent='Updating market data…';$('refresh').disabled=true;
+ 
+ // চার্ট লোড করা
+ initTradingViewChart(sym);
+
  const urls=[
   ['spot','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=240'],
   ['futures','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=240'],
@@ -140,18 +153,6 @@ async function load(){
   const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
   const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
   
-  // Feed Spot Klines to Chart
-  if(sp && sp.length > 0){
-      const chartData = sp.map(k => ({
-          time: k[0] / 1000,
-          open: parseFloat(k[1]),
-          high: parseFloat(k[2]),
-          low: parseFloat(k[3]),
-          close: parseFloat(k[4])
-      }));
-      candleSeries.setData(chartData);
-  }
-
   setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');
   setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');
   setMetric('oi1',o1,'Open interest notional change',pct);setMetric('oi4',o4,'Open interest notional change',pct);
@@ -187,41 +188,11 @@ async function load(){
  finally{$('refresh').disabled=false}
 }
 
-// --- LIVE PRICE WEBSOCKET ---
-function connectPriceWS(sym){
-    const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${sym.toLowerCase()}@kline_1m`);
-    ws.onmessage = (event) => {
-        const msg = JSON.parse(event.data);
-        if(msg.k){
-            const k = msg.k;
-            const price = parseFloat(k.c);
-            
-            // Update Price UI
-            $('price').textContent = '$' + price.toLocaleString('en-US', {maximumFractionDigits: 2});
-            
-            // Update Chart
-            candleSeries.update({
-                time: k.t / 1000,
-                open: parseFloat(k.o),
-                high: parseFloat(k.h),
-                low: parseFloat(k.l),
-                close: parseFloat(k.c)
-            });
-        }
-    };
-    return ws;
-}
-let priceSocket = null;
-
+// --- LIVE LIQUIDATION WEBSOCKET ---
 function connectLiq(){
  const sym=$('symbol').value.trim().toLowerCase();
  if(socket){socket.onclose=null;socket.close();socket=null}
- if(priceSocket){priceSocket.close();}
  lastSymbol=sym;socket=new WebSocket('wss://fstream.binance.com/ws/'+sym+'@forceOrder');
- 
- // Connect Live Price WS
- priceSocket = connectPriceWS(sym);
-
  socket.onopen=()=>{$('conn').textContent='Liquidation stream live'};
  socket.onmessage=ev=>{try{const d=JSON.parse(ev.data),o=d.o;if(!o)return;liqs.unshift({time:new Date(o.T).toLocaleTimeString(),side:o.S,price:Number(o.ap||o.p),qty:Number(o.z||o.q),usd:Number(o.ap||o.p)*Number(o.z||o.q)});liqs=liqs.slice(0,50);renderLiq()}catch{}};
  socket.onerror=()=>{$('conn').textContent='Liquidation stream unavailable'};
