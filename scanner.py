@@ -24,10 +24,10 @@ def fetch_data(okx_symbol, display_symbol):
             fr = float(fr_res["data"][0]["fundingRate"])
             data["fundingRate"] = fr
             
-            # সিগন্যাল লজিক (০.০০৫% বা ০.০০০৫ এর বেশি হলে)
-            if fr > 0.0005:
+            # সিগন্যাল লজিক (এখানে 0.0005 থেকে কমিয়ে 0.00005 করা হয়েছে)
+            if fr > 0.00005:
                 data["signal"] = "BEARISH"
-            elif fr < -0.0005:
+            elif fr < -0.00005:
                 data["signal"] = "BULLISH"
             else:
                 data["signal"] = "NEUTRAL"
