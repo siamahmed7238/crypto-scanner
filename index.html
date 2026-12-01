@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BTC Intelligence Scanner</title>
-<!-- TradingView Advanced Chart Library Added -->
+<!-- TradingView Advanced Chart Library -->
 <script src="https://s3.tradingview.com/tv.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#101722;--panel:#192433;--line:#2b394b;--muted:#9aabc0;--green:#28c58b;--red:#f05b70;--yellow:#f2c14e}
@@ -28,6 +28,22 @@ footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max
 
 /* TradingView Chart Container */
 #tradingview_widget { width: 100%; height: 450px; border-radius: 8px; margin-top: 10px; overflow: hidden; background: #131e2b; }
+
+/* Fullscreen Mode Styles */
+#chart-panel:fullscreen {
+    background: var(--panel);
+    padding: 10px;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0;
+    border: none;
+}
+#chart-panel:fullscreen #tradingview_widget {
+    height: calc(100vh - 60px); /* Adjust height for header */
+    margin-top: 5px;
+}
 
 .switch { position: relative; display: inline-block; width: 34px; height: 20px; }
 .switch input { opacity: 0; width: 0; height: 0; }
@@ -58,9 +74,12 @@ input:checked + .slider:before { transform: translateX(14px); }
  <div class="bar"><span id="scorebar"></span></div><div class="note" id="reason" style="margin-top:10px">Score will appear after data loads.</div>
 </section>
 
-<!-- TradingView Advanced Chart Panel -->
-<section class="panel">
- <h2>Advanced Chart (TradingView)</h2>
+<!-- TradingView Chart Panel with Fullscreen Button -->
+<section class="panel" id="chart-panel">
+ <div class="row top" style="margin-bottom: 5px;">
+     <h2 style="margin: 0;">Advanced Chart (TradingView)</h2>
+     <button id="fullscreenBtn" style="padding: 6px 12px; font-size: 12px; background: #243347;">⛶ Fullscreen</button>
+ </div>
  <div id="tradingview_widget"></div>
 </section>
 
@@ -88,23 +107,50 @@ const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
 let socket=null,liqs=[],lastSymbol='',lastData={},refreshInterval=null;
 
+// --- FULLSCREEN LOGIC ---
+const chartPanel = document.getElementById('chart-panel');
+const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+fullscreenBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+        if (chartPanel.requestFullscreen) {
+            chartPanel.requestFullscreen().catch(err => console.log(err));
+        } else if (chartPanel.webkitRequestFullscreen) { /* Safari */
+            chartPanel.webkitRequestFullscreen();
+        }
+    } else {
+        if (document.exitFullscreen) {
+            document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) { /* Safari */
+            document.webkitExitFullscreen();
+        }
+    }
+});
+
+document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) {
+        fullscreenBtn.textContent = '✖ Exit Fullscreen';
+    } else {
+        fullscreenBtn.textContent = '⛶ Fullscreen';
+    }
+});
+
 // --- TRADINGVIEW ADVANCED CHART SETUP ---
 function initTradingViewChart(symbol) {
-    // Binance এর জন্য সিম্বল ফরম্যাট (যেমন: BINANCE:BTCUSDT)
     const tvSymbol = "BINANCE:" + symbol.toUpperCase();
-    document.getElementById('tradingview_widget').innerHTML = ''; // আগের চার্ট ক্লিয়ার করা
+    document.getElementById('tradingview_widget').innerHTML = ''; 
 
     new TradingView.widget({
         "autosize": true,
         "symbol": tvSymbol,
-        "interval": "15", // ডিফল্ট ১৫ মিনিট
+        "interval": "15",
         "timezone": "Etc/UTC",
         "theme": "dark",
         "style": "1",
         "locale": "en",
         "enable_publishing": false,
         "withdateranges": true,
-        "hide_side_toolbar": false, // এটি false করলে ড্রয়িং টুলস দেখা যাবে
+        "hide_side_toolbar": false, 
         "allow_symbol_change": false,
         "save_image": false,
         "container_id": "tradingview_widget"
@@ -133,7 +179,6 @@ async function load(){
  if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g., BTCUSDT');return}
  $('symbolTitle').textContent=sym;$('conn').textContent='Updating market data…';$('refresh').disabled=true;
  
- // চার্ট লোড করা
  initTradingViewChart(sym);
 
  const urls=[
@@ -188,7 +233,6 @@ async function load(){
  finally{$('refresh').disabled=false}
 }
 
-// --- LIVE LIQUIDATION WEBSOCKET ---
 function connectLiq(){
  const sym=$('symbol').value.trim().toLowerCase();
  if(socket){socket.onclose=null;socket.close();socket=null}
@@ -216,12 +260,11 @@ function renderLiq(){
  }).join('');
 }
 
-// --- AUTO REFRESH LOGIC ---
 function startAutoRefresh() {
     if(refreshInterval) clearInterval(refreshInterval);
     refreshInterval = setInterval(() => {
         if($('autoRefresh').checked) load();
-    }, 15 * 60 * 1000); // 15 mins
+    }, 15 * 60 * 1000);
 }
 
 $('refresh').onclick=()=>{const next=$('symbol').value.trim().toLowerCase();if(next!==lastSymbol){liqs=[];renderLiq();connectLiq()}load()};
