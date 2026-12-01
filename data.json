@@ -1,0 +1,20 @@
+{
+  "lastUpdated": "2026-12-01T12:50:18.971332Z",
+  "symbols": {
+    "BTCUSDT": {
+      "openInterest": 0.0,
+      "fundingRate": 0.0,
+      "signal": "NEUTRAL"
+    },
+    "ETHUSDT": {
+      "openInterest": 0.0,
+      "fundingRate": 0.0,
+      "signal": "NEUTRAL"
+    },
+    "SOLUSDT": {
+      "openInterest": 0.0,
+      "fundingRate": 0.0,
+      "signal": "NEUTRAL"
+    }
+  }
+}
