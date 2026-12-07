@@ -34,7 +34,7 @@ input:checked + .slider { background-color: var(--green); }
 input:checked + .slider:before { transform: translateX(14px); }
 .menu-btn { background: transparent; border: none; color: #fff; font-size: 24px; cursor: pointer; padding: 0 10px; }
 .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); overflow-x: auto; }
-.modal-content { background-color: var(--panel); margin: 10% auto; padding: 20px; border: 1px solid var(--line); width: 95%; max-width: 800px; border-radius: 14px; }
+.modal-content { background-color: var(--panel); margin: 10% auto; padding: 20px; border: 1px solid var(--line); width: 95%; max-width: 900px; border-radius: 14px; }
 .close-btn { color: var(--muted); float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
 .close-btn:hover { color: #fff; }
 .table-wrapper { overflow-x: auto; margin-top: 15px; }
@@ -57,7 +57,7 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right
         </div>
         <div style="display:flex; align-items:center;">
             <div class="status" id="conn" style="margin-right:15px;">Connecting…</div>
-            <button class="menu-btn" id="menuBtn">⋮</button>
+            <button class="menu-btn" id="menuBtn" title="Watchlist">⋮</button>
         </div>
     </div>
 </header>
@@ -73,16 +73,17 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right
                     <tr>
                         <th>Coins</th>
                         <th>Price</th>
-                        <th>Price(1H%)</th>
-                        <th>Price(24H%)</th>
+                        <th>Price(1H)</th>
+                        <th>Price(4H)</th>
+                        <th>Price(24H)</th>
                         <th>Funding Rate</th>
-                        <th>Turnover 24h($)</th>
-                        <th>OI($)</th>
-                        <th>OI(1H%)</th>
+                        <th>OI(1H)</th>
+                        <th>OI(4H)</th>
+                        <th>OI(24H)</th>
                     </tr>
                 </thead>
                 <tbody id="watchlistBody">
-                    <tr><td colspan="8" style="text-align:center;">Loading...</td></tr>
+                    <tr><td colspan="9" style="text-align:center;">Loading...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -146,7 +147,7 @@ const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
 let socket=null,liqs=[],lastSymbol='',refreshInterval=null;
 
-let watchlist = JSON.parse(localStorage.getItem('watchlist')) || ['BTCUSDT', 'ETHUSDT'];
+let watchlist = JSON.parse(localStorage.getItem('watchlist')) || ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'];
 function saveWatchlist() { localStorage.setItem('watchlist', JSON.stringify(watchlist)); }
 
 function toggleStar(symbol) {
@@ -170,42 +171,70 @@ $('menuBtn').onclick = () => { $('watchlistModal').style.display = 'block'; fetc
 $('closeModal').onclick = () => { $('watchlistModal').style.display = 'none'; };
 window.onclick = (event) => { if (event.target == $('watchlistModal')) $('watchlistModal').style.display = 'none'; };
 
+// হেল্পার ফাংশন: পরিবর্তনের পার্সেন্টেজ বের করা
+const calcPct = (current, past) => (past > 0 && Number.isFinite(current) && Number.isFinite(past)) ? ((current - past) / past) * 100 : NaN;
+const formatPct = (val) => Number.isFinite(val) ? `<span class="${val >= 0 ? 'green' : 'red'}">${val >= 0 ? '+' : ''}${val.toFixed(2)}%</span>` : '--';
+
 async function fetchWatchlistData() {
     const tbody = $('watchlistBody');
     if (watchlist.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">No coins in watchlist.</td></tr>'; return;
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">No coins in watchlist.</td></tr>'; return;
     }
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Fetching data...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">Fetching data...</td></tr>';
     let html = '';
+
     for (const sym of watchlist) {
         try {
-            const [tickRes, fundRes, oiRes, k1hRes] = await Promise.all([
+            // ১টি API কল দিয়েই সব ডেটা বের করার ট্রিক
+            const [tickRes, fundRes, klinesRes, oiRes] = await Promise.all([
                 fetch(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${sym}`),
                 fetch(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}`),
-                fetch(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${sym}&period=1h&limit=2`),
-                fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=1h&limit=2`)
+                fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=1h&limit=25`),
+                fetch(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${sym}&period=1h&limit=25`)
             ]);
-            const tick = await tickRes.json(), fund = await fundRes.json(), oi = await oiRes.json(), k1h = await k1hRes.json();
-            const price = parseFloat(tick.lastPrice), chg24 = parseFloat(tick.priceChangePercent);
-            const turnover = parseFloat(tick.quoteVolume), fundingRate = parseFloat(fund.lastFundingRate) * 100;
-            let oiUsd = 0, oi1hChg = 0;
-            if(oi && oi.length >= 2) {
-                oiUsd = parseFloat(oi[1].sumOpenInterestValue);
-                oi1hChg = ((oiUsd - parseFloat(oi[0].sumOpenInterestValue)) / parseFloat(oi[0].sumOpenInterestValue)) * 100;
+            
+            const tick = await tickRes.json();
+            const fund = await fundRes.json();
+            const klines = await klinesRes.json();
+            const oi = await oiRes.json();
+
+            const price = parseFloat(tick.lastPrice);
+            const fundingRate = parseFloat(fund.lastFundingRate) * 100;
+            
+            let p1h = NaN, p4h = NaN, p24h = parseFloat(tick.priceChangePercent);
+            let o1h = NaN, o4h = NaN, o24h = NaN;
+
+            // প্রাইস চেঞ্জ (1H, 4H)
+            if (klines.length >= 25) {
+                p1h = calcPct(parseFloat(klines[24][4]), parseFloat(klines[23][4]));
+                p4h = calcPct(parseFloat(klines[24][4]), parseFloat(klines[20][4]));
             }
-            const chg1h = ((parseFloat(k1h[1][4]) - parseFloat(k1h[0][4])) / parseFloat(k1h[0][4])) * 100;
+
+            // OI চেঞ্জ (1H, 4H, 24H)
+            if (oi.length >= 25) {
+                const curOi = parseFloat(oi[24].sumOpenInterestValue);
+                o1h = calcPct(curOi, parseFloat(oi[23].sumOpenInterestValue));
+                o4h = calcPct(curOi, parseFloat(oi[20].sumOpenInterestValue));
+                o24h = calcPct(curOi, parseFloat(oi[0].sumOpenInterestValue));
+            }
+
             const starIcon = `<button class="star-btn active" onclick="event.stopPropagation(); toggleStar('${sym}'); fetchWatchlistData();">★</button>`;
+            
             html += `<tr onclick="loadSymbol('${sym}')" style="cursor:pointer;">
                     <td>${starIcon} <b>${sym.replace('USDT','')}</b></td>
                     <td>$${price.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:4})}</td>
-                    <td class="${chg1h >= 0 ? 'green' : 'red'}">${chg1h >= 0 ? '+' : ''}${chg1h.toFixed(2)}%</td>
-                    <td class="${chg24 >= 0 ? 'green' : 'red'}">${chg24 >= 0 ? '+' : ''}${chg24.toFixed(2)}%</td>
+                    <td>${formatPct(p1h)}</td>
+                    <td>${formatPct(p4h)}</td>
+                    <td>${formatPct(p24h)}</td>
                     <td class="${fundingRate >= 0 ? 'red' : 'green'}">${fundingRate.toFixed(4)}%</td>
-                    <td>${fmt(turnover)}</td>
-                    <td>${fmt(oiUsd)}</td>
-                    <td class="${oi1hChg >= 0 ? 'green' : 'red'}">${oi1hChg >= 0 ? '+' : ''}${oi1hChg.toFixed(2)}%</td>
+                    <td>${formatPct(o1h)}</td>
+                    <td>${formatPct(o4h)}</td>
+                    <td>${formatPct(o24h)}</td>
                 </tr>`;
-        } catch (e) { html += `<tr><td colspan="8" style="text-align:center; color:var(--red);">Error loading ${sym}</td></tr>`; }
+        } catch (e) { 
+            console.error(e);
+            html += `<tr><td colspan="9" style="text-align:center; color:var(--red);">Error loading ${sym}</td></tr>`; 
+        }
     }
     tbody.innerHTML = html;
 }
