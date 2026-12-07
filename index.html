@@ -203,7 +203,7 @@ async function fetchWatchlistData() {
   let html = '';
   for (const sym of watchlist) {
     try {
-      await new Promise(r => setTimeout(r, 80)); // rate-limit friendly
+      await new Promise(r => setTimeout(r, 80)); 
       const [tR,fR,kR,oR] = await Promise.all([
         fetch(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${sym}`),
         fetch(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}`),
@@ -289,7 +289,6 @@ function cvd(klines,count){
   return v.every(Number.isFinite)?v.reduce((a,b)=>a+b,0):NaN;
 }
 
-// Volume-based threshold: 2% of window volume, min $50k
 function cvdThreshold(klines,count){
   if(!Array.isArray(klines)||klines.length<count)return 50000;
   const arr=klines.slice(-count);
@@ -340,7 +339,6 @@ async function load(){
     const fu1h=data.fut1h.ok?data.fut1h.data:null;
     const sp1dFull=data.spot1d.ok?data.spot1d.data:null;
     const fu1dFull=data.fut1d.ok?data.fut1d.data:null;
-    // Drop the in-progress candle (last item)
     const sp1d=sp1dFull?sp1dFull.slice(0,-1):null;
     const fu1d=fu1dFull?fu1dFull.slice(0,-1):null;
 
@@ -386,27 +384,31 @@ async function load(){
     $('fundingn').textContent=Number.isFinite(fund)
       ?(fund>=0?'Longs pay shorts (crowded long)':'Shorts pay longs (crowded short)'):'Unavailable';
 
-    // ========== SCORING ==========
-    let score=50, maxPos=0, maxNeg=0;
+    // ========== SCORING (Fixed Math) ==========
+    let score=50;
+    let maxPos=0;
+    let maxNeg=0;
     const reasons=[];
     const warnings=[];
+    
+    if(Number.isFinite(s1) || Number.isFinite(s4) || Number.isFinite(s1d)){ maxPos+=12; maxNeg+=12; }
+    if(Number.isFinite(f1) || Number.isFinite(f4) || Number.isFinite(f1d)){ maxPos+=12; maxNeg+=12; }
+    if(Number.isFinite(o1) || Number.isFinite(o4) || Number.isFinite(o1d)){ maxPos+=6; maxNeg+=6; }
+    if(Number.isFinite(fund)){ maxPos+=8; maxNeg+=8; }
+
     const add=(d,txt)=>{
       score+=d;
-      if(d>0)maxPos+=d; else if(d<0)maxNeg+=-d;
       reasons.push({d,txt});
     };
 
-    // Spot CVD — now requires threshold to count
     if(Number.isFinite(s1)){ if(s1>s1T)add(4,'Spot 1h buying'); else if(s1<-s1T)add(-4,'Spot 1h selling'); }
     if(Number.isFinite(s4)){ if(s4>s4T)add(4,'Spot 4h accumulation'); else if(s4<-s4T)add(-4,'Spot 4h distribution'); }
     if(Number.isFinite(s1d)){ if(s1d>s1dT)add(4,'Spot 24h inflow'); else if(s1d<-s1dT)add(-4,'Spot 24h outflow'); }
 
-    // Futures CVD
     if(Number.isFinite(f1)){ if(f1>f1T)add(4,'Futures 1h buying'); else if(f1<-f1T)add(-4,'Futures 1h selling'); }
     if(Number.isFinite(f4)){ if(f4>f4T)add(4,'Futures 4h buying'); else if(f4<-f4T)add(-4,'Futures 4h selling'); }
     if(Number.isFinite(f1d)){ if(f1d>f1dT)add(4,'Futures 24h inflow'); else if(f1d<-f1dT)add(-4,'Futures 24h outflow'); }
 
-    // OI + Price
     const oiVals=[o1,o4,o1d].filter(Number.isFinite);
     let avgOi=NaN;
     if(oiVals.length){
@@ -420,7 +422,6 @@ async function load(){
       }
     }
 
-    // Funding — heavier weight (contrarian)
     if(Number.isFinite(fund)){
       if(fund>0.05)add(-8,'Funding overheated long');
       else if(fund>0.01)add(-2,'Funding positive');
@@ -428,13 +429,11 @@ async function load(){
       else if(fund<-0.01)add(2,'Funding negative');
     }
 
-    // Squeeze warnings (info only)
     if(Number.isFinite(fund)&&Number.isFinite(avgOi)&&Number.isFinite(dayChange)){
       if(avgOi>0.5 && dayChange>0 && fund>0.05) warnings.push('⚠ Crowded longs — squeeze risk');
       else if(avgOi>0.5 && dayChange<0 && fund<-0.05) warnings.push('⚠ Crowded shorts — squeeze risk');
     }
 
-    // Score → 0..100 (normalized to available signals)
     let norm=50;
     if(score>50 && maxPos>0) norm=50+((score-50)/maxPos)*50;
     else if(score<50 && maxNeg>0) norm=50-((50-score)/maxNeg)*50;
@@ -454,8 +453,8 @@ async function load(){
     $('scorebar').style.background = biasCls==='green'?'var(--green)':biasCls==='red'?'var(--red)':'var(--yellow)';
 
     reasons.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
-    const top=reasons.slice(0,5).map(r=>r.txt);
-    const display=[...warnings,...top].slice(0,6);
+    const top=reasons.slice(0,6).map(r=>r.txt);
+    const display=[...warnings,...top].slice(0,7);
     $('reason').textContent=display.length?display.join(' · '):'Mixed signals — no strong edge.';
 
     connectLiquidationStream(sym);
@@ -472,7 +471,7 @@ async function load(){
 
 // ========== LIQUIDATION STREAM ==========
 function connectLiquidationStream(sym){
-  if(currentLiqSymbol===sym && socket && socket.readyState<=1) return; // already connected
+  if(currentLiqSymbol===sym && socket && socket.readyState<=1) return;
   if(socket){try{socket.close()}catch(e){}}
   liqs=[];
   $('liq').innerHTML='<div class="small">Connecting…</div>';
