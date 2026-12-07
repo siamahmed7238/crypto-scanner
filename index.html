@@ -15,7 +15,7 @@ main{max-width:900px;margin:auto;padding:14px;display:grid;gap:12px}
 input,button{background:#243347;color:#fff;border:1px solid #3a4c63;border-radius:9px;padding:10px;font-size:14px}
 button{background:#147d61;border:0;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));gap:10px}
 .metric{background:#121d2a;border-radius:10px;padding:12px;min-height:88px}
 .label{color:var(--muted);font-size:12px}.value{font-size:21px;font-weight:750;margin-top:7px;overflow-wrap:anywhere}
 .small{font-size:12px;color:var(--muted);margin-top:5px}.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}
@@ -25,7 +25,7 @@ h2{font-size:15px;margin:0 0 12px}.score{font-size:34px;font-weight:800}.bar{hei
 footer{padding:0 14px 24px;color:var(--muted);font-size:11px;line-height:1.5;max-width:900px;margin:auto}
 #tradingview_widget { width: 100%; height: 450px; border-radius: 8px; margin-top: 10px; overflow: hidden; background: #131e2b; }
 #chart-panel:fullscreen { background: var(--panel); padding: 10px; height: 100vh; width: 100vw; display: flex; flex-direction: column; border-radius: 0; border: none; }
-#chart-panel:fullscreen #tradingview_widget { height: calc(100vh - 60px); margin-top: 5px; }
+#chart-panel:fullscreen #tradingview_widget { height: calc(100vh - 100px); margin-top: 5px; }
 .switch { position: relative; display: inline-block; width: 34px; height: 20px; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #4b5563; border-radius: 20px; transition: .3s; }
@@ -46,6 +46,11 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right
 .star-btn.active { color: var(--yellow); }
 #starCurrent { font-size: 20px; cursor: pointer; margin-left: 8px; color: var(--muted); }
 #starCurrent.active { color: var(--yellow); }
+
+/* Timeframe Buttons for Chart */
+.tf-btns { display: flex; gap: 5px; margin-bottom: 5px; }
+.tf-btns button { padding: 4px 8px; font-size: 11px; background: #243347; border: 1px solid #3a4c63; border-radius: 5px; cursor: pointer; }
+.tf-btns button:hover { background: #3a4c63; }
 </style>
 </head>
 <body>
@@ -118,24 +123,40 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right
 
 <section class="panel" id="chart-panel">
  <div class="row top" style="margin-bottom: 5px;">
-     <h2 style="margin: 0;">Advanced Chart (TradingView)</h2>
+     <h2 style="margin: 0;">Advanced Chart</h2>
      <button id="fullscreenBtn" style="padding: 6px 12px; font-size: 12px; background: #243347;">⛶ Fullscreen</button>
+ </div>
+ <!-- Chart Timeframe Buttons -->
+ <div class="tf-btns">
+     <button onclick="changeChartTF('15')">15m</button>
+     <button onclick="changeChartTF('60')">1H</button>
+     <button onclick="changeChartTF('240')">4H</button>
+     <button onclick="changeChartTF('D')">1D</button>
  </div>
  <div id="tradingview_widget"></div>
 </section>
 
+<!-- Spot CVD with 1D -->
 <section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Loading</div></div>
+ <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Loading</div></div>
 </div></section>
+
+<!-- Futures CVD with 1D -->
 <section class="panel"><h2>Futures CVD · Binance USDⓈ-M</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Loading</div></div>
+ <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Loading</div></div>
 </div></section>
+
+<!-- OI Change with 1D -->
 <section class="panel"><h2>Open Interest Change</h2><div class="grid">
  <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
  <div class="metric"><div class="label">4H change</div><div class="value" id="oi4">--</div><div class="small" id="oi4n">Loading</div></div>
+ <div class="metric"><div class="label">1D change</div><div class="value" id="oi1d">--</div><div class="small" id="oi1dn">Loading</div></div>
 </div></section>
+
 <section class="panel"><h2>Funding Rate · Current</h2><div class="value" id="funding">--</div><div class="small" id="fundingn">Loading</div></section>
 <section class="panel"><h2>Liquidation Clusters · Observed Binance liquidations</h2><div class="note">This is a live tape of actual forced orders grouped by execution price.</div><div id="liq" style="margin-top:10px"><div class="small">Waiting for liquidation events…</div></div></section>
 </main>
@@ -146,7 +167,9 @@ const fmt=n=>{if(!Number.isFinite(n))return '--';const a=Math.abs(n);const v=a>=
 const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
 let socket=null,liqs=[],lastSymbol='',refreshInterval=null;
+let tvWidget = null; // Chart variable for timeframe switching
 
+// --- WATCHLIST LOGIC ---
 let watchlist = JSON.parse(localStorage.getItem('watchlist')) || ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'];
 function saveWatchlist() { localStorage.setItem('watchlist', JSON.stringify(watchlist)); }
 
@@ -171,7 +194,6 @@ $('menuBtn').onclick = () => { $('watchlistModal').style.display = 'block'; fetc
 $('closeModal').onclick = () => { $('watchlistModal').style.display = 'none'; };
 window.onclick = (event) => { if (event.target == $('watchlistModal')) $('watchlistModal').style.display = 'none'; };
 
-// হেল্পার ফাংশন: পরিবর্তনের পার্সেন্টেজ বের করা
 const calcPct = (current, past) => (past > 0 && Number.isFinite(current) && Number.isFinite(past)) ? ((current - past) / past) * 100 : NaN;
 const formatPct = (val) => Number.isFinite(val) ? `<span class="${val >= 0 ? 'green' : 'red'}">${val >= 0 ? '+' : ''}${val.toFixed(2)}%</span>` : '--';
 
@@ -185,7 +207,6 @@ async function fetchWatchlistData() {
 
     for (const sym of watchlist) {
         try {
-            // ১টি API কল দিয়েই সব ডেটা বের করার ট্রিক
             const [tickRes, fundRes, klinesRes, oiRes] = await Promise.all([
                 fetch(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${sym}`),
                 fetch(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}`),
@@ -193,24 +214,16 @@ async function fetchWatchlistData() {
                 fetch(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${sym}&period=1h&limit=25`)
             ]);
             
-            const tick = await tickRes.json();
-            const fund = await fundRes.json();
-            const klines = await klinesRes.json();
-            const oi = await oiRes.json();
-
-            const price = parseFloat(tick.lastPrice);
-            const fundingRate = parseFloat(fund.lastFundingRate) * 100;
+            const tick = await tickRes.json(), fund = await fundRes.json(), klines = await klinesRes.json(), oi = await oiRes.json();
+            const price = parseFloat(tick.lastPrice), fundingRate = parseFloat(fund.lastFundingRate) * 100;
             
             let p1h = NaN, p4h = NaN, p24h = parseFloat(tick.priceChangePercent);
             let o1h = NaN, o4h = NaN, o24h = NaN;
 
-            // প্রাইস চেঞ্জ (1H, 4H)
             if (klines.length >= 25) {
                 p1h = calcPct(parseFloat(klines[24][4]), parseFloat(klines[23][4]));
                 p4h = calcPct(parseFloat(klines[24][4]), parseFloat(klines[20][4]));
             }
-
-            // OI চেঞ্জ (1H, 4H, 24H)
             if (oi.length >= 25) {
                 const curOi = parseFloat(oi[24].sumOpenInterestValue);
                 o1h = calcPct(curOi, parseFloat(oi[23].sumOpenInterestValue));
@@ -231,10 +244,7 @@ async function fetchWatchlistData() {
                     <td>${formatPct(o4h)}</td>
                     <td>${formatPct(o24h)}</td>
                 </tr>`;
-        } catch (e) { 
-            console.error(e);
-            html += `<tr><td colspan="9" style="text-align:center; color:var(--red);">Error loading ${sym}</td></tr>`; 
-        }
+        } catch (e) { html += `<tr><td colspan="9" style="text-align:center; color:var(--red);">Error loading ${sym}</td></tr>`; }
     }
     tbody.innerHTML = html;
 }
@@ -243,6 +253,7 @@ function loadSymbol(sym) {
     $('symbol').value = sym; $('watchlistModal').style.display = 'none'; $('refresh').click();
 }
 
+// --- CHART & TIMEFRAME LOGIC ---
 const chartPanel = document.getElementById('chart-panel');
 const fullscreenBtn = document.getElementById('fullscreenBtn');
 fullscreenBtn.addEventListener('click', () => {
@@ -261,7 +272,7 @@ document.addEventListener('fullscreenchange', () => {
 function initTradingViewChart(symbol) {
     const tvSymbol = "BINANCE:" + symbol.toUpperCase();
     document.getElementById('tradingview_widget').innerHTML = ''; 
-    new TradingView.widget({
+    tvWidget = new TradingView.widget({
         "autosize": true, "symbol": tvSymbol, "interval": "15", "timezone": "Etc/UTC",
         "theme": "dark", "style": "1", "locale": "en", "enable_publishing": false,
         "withdateranges": true, "hide_side_toolbar": false, "allow_symbol_change": false,
@@ -269,6 +280,14 @@ function initTradingViewChart(symbol) {
     });
 }
 
+// Function to switch chart timeframe
+function changeChartTF(tf) {
+    if (tvWidget) {
+        tvWidget.chart().setResolution(tf);
+    }
+}
+
+// --- MAIN DATA LOGIC ---
 async function get(url){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function settled(url){try{return {ok:true,data:await get(url)}}catch(error){return {ok:false,error:error.message}}}
 function cvd(klines,count){
@@ -295,39 +314,57 @@ async function load(){
  $('conn').textContent='Updating market data…';$('refresh').disabled=true;
  initTradingViewChart(sym);
 
+ // Added 1D klines and 1D OI endpoints
  const urls=[
-  ['spot','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=240'],
-  ['futures','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=240'],
+  ['spot1h','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=240'],
+  ['spot1d','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=1440'],
+  ['fut1h','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=240'],
+  ['fut1d','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=1440'],
   ['oi1','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1h&limit=5'],
   ['oi4','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=4h&limit=5'],
+  ['oi1d','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1d&limit=2'],
   ['premium','https://fapi.binance.com/fapi/v1/premiumIndex?symbol='+sym],
   ['ticker','https://fapi.binance.com/fapi/v1/ticker/24hr?symbol='+sym]
  ];
  try{
   const results=await Promise.all(urls.map(async ([key,url])=>[key,await settled(url)]));
   const data=Object.fromEntries(results);
-  const sp=data.spot.ok?data.spot.data:null,fu=data.futures.ok?data.futures.data:null;
-  const s1=sp?cvd(sp,60):NaN,s4=sp?cvd(sp,240):NaN,f1=fu?cvd(fu,60):NaN,f4=fu?cvd(fu,240):NaN;
-  const o1=data.oi1.ok?oiChange(data.oi1.data):NaN,o4=data.oi4.ok?oiChange(data.oi4.data):NaN;
-  const prem=data.premium.ok?data.premium.data:null,tick=data.ticker.ok?data.ticker.data:null;
-  const fund=prem?Number(prem.lastFundingRate)*100:NaN,price=tick?Number(tick.lastPrice):NaN;
   
-  setMetric('spot1',s1,'Net aggressive taker flow · USDT');setMetric('spot4',s4,'Net aggressive taker flow · USDT');
-  setMetric('fut1',f1,'Net aggressive taker flow · USDT');setMetric('fut4',f4,'Net aggressive taker flow · USDT');
-  setMetric('oi1',o1,'Open interest notional change',pct);setMetric('oi4',o4,'Open interest notional change',pct);
+  const sp1h=data.spot1h.ok?data.spot1h.data:null, sp1d=data.spot1d.ok?data.spot1d.data:null;
+  const fu1h=data.fut1h.ok?data.fut1h.data:null, fu1d=data.fut1d.ok?data.fut1d.data:null;
+  
+  const s1=sp1h?cvd(sp1h,60):NaN, s4=sp1h?cvd(sp1h,240):NaN, s1d=sp1d?cvd(sp1d,1440):NaN;
+  const f1=fu1h?cvd(fu1h,60):NaN, f4=fu1h?cvd(fu1h,240):NaN, f1d=fu1d?cvd(fu1d,1440):NaN;
+  
+  const o1=data.oi1.ok?oiChange(data.oi1.data):NaN, o4=data.oi4.ok?oiChange(data.oi4.data):NaN, o1d=data.oi1d.ok?oiChange(data.oi1d.data):NaN;
+  const prem=data.premium.ok?data.premium.data:null, tick=data.ticker.ok?data.ticker.data:null;
+  const fund=prem?Number(prem.lastFundingRate)*100:NaN, price=tick?Number(tick.lastPrice):NaN;
+  
+  setMetric('spot1',s1,'Net aggressive taker flow · USDT'); setMetric('spot4',s4,'Net aggressive taker flow · USDT'); setMetric('spot1d',s1d,'Net aggressive taker flow · USDT');
+  setMetric('fut1',f1,'Net aggressive taker flow · USDT'); setMetric('fut4',f4,'Net aggressive taker flow · USDT'); setMetric('fut1d',f1d,'Net aggressive taker flow · USDT');
+  setMetric('oi1',o1,'Open interest notional change',pct); setMetric('oi4',o4,'Open interest notional change',pct); setMetric('oi1d',o1d,'Open interest notional change',pct);
+  
   $('funding').textContent=pct(fund);color($('funding'),fund);
   $('fundingn').textContent=Number.isFinite(fund)?'Last funding rate · Binance USDⓈ-M':'Unavailable — excluded from score';
   $('price').textContent=Number.isFinite(price)?'$'+price.toLocaleString('en-US',{maximumFractionDigits:2}):'--';
   const change=tick?Number(tick.priceChangePercent):NaN;
   $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
+  
+  // Add 1D to signal calculation
   const signals=[];
   const add=(value,weight,label)=>{if(Number.isFinite(value)&&value!==0)signals.push({value:value>0?1:-1,weight,label})};
-  add(s1,6,'Spot 1H taker flow');add(s4,8,'Spot 4H taker flow');add(f1,4,'Futures 1H taker flow');add(f4,5,'Futures 4H taker flow');
+  add(s1,6,'Spot 1H taker flow'); add(s4,8,'Spot 4H taker flow'); add(s1d,10,'Spot 1D taker flow');
+  add(f1,4,'Futures 1H taker flow'); add(f4,5,'Futures 4H taker flow'); add(f1d,8,'Futures 1D taker flow');
   if(Number.isFinite(o1)&&Number.isFinite(o4)){
    if(o1>0&&o4>0)signals.push({value:1,weight:8,label:'OI expanding'});
    else if(o1<0&&o4<0)signals.push({value:-1,weight:5,label:'OI contracting'});
   }
+  if(Number.isFinite(o1d)) {
+      if(o1d>0) signals.push({value:1,weight:6,label:'1D OI expanding'});
+      else if(o1d<0) signals.push({value:-1,weight:4,label:'1D OI contracting'});
+  }
   if(Number.isFinite(fund)){if(fund>0.01)signals.push({value:-1,weight:5,label:'Positive funding / crowding caution'});else if(fund<-.01)signals.push({value:1,weight:2,label:'Negative funding'})}
+  
   if(signals.length){
    const weighted=signals.reduce((s,x)=>s+x.value*x.weight,0),total=signals.reduce((s,x)=>s+x.weight,0);
    const score=Math.max(0,Math.min(100,Math.round(50+50*weighted/total)));
@@ -339,6 +376,7 @@ async function load(){
    $('score').textContent='--/100';$('scorebar').style.width='0%';$('bias').textContent='Insufficient valid data';$('bias').className='yellow';
    $('reason').textContent='No valid directional inputs are available.';
   }
+  
   const failed=results.filter(([,r])=>!r.ok).map(([k,r])=>k+': '+r.error);
   $('updated').textContent='Updated '+new Date().toLocaleString()+(failed.length?' · Partial data: '+failed.join('; '):'');
   $('conn').textContent=failed.length?'REST partially connected':'REST data connected';$('conn').className='status '+(failed.length?'yellow':'green');
