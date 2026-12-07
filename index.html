@@ -156,7 +156,6 @@ let socket = null, liqs = [], refreshInterval = null;
 let tvWidget = null, currentChartSymbol = '';
 let currentLiqSymbol = '';
 
-// ========== WATCHLIST ==========
 let watchlist = JSON.parse(localStorage.getItem('watchlist')) || ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT'];
 const saveWatchlist = () => localStorage.setItem('watchlist', JSON.stringify(watchlist));
 
@@ -247,7 +246,6 @@ function loadSymbol(sym) {
   load();
 }
 
-// ========== CHART ==========
 function initTradingViewChart(symbol) {
   const tvSym = "BINANCE:" + symbol.toUpperCase();
   if (currentChartSymbol === tvSym && tvWidget) return;
@@ -278,7 +276,6 @@ document.addEventListener('fullscreenchange', () => {
   fullscreenBtn.textContent = document.fullscreenElement ? '✖ Exit Fullscreen' : '⛶ Fullscreen';
 });
 
-// ========== HELPERS ==========
 async function get(u){const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function settled(u){try{return{ok:true,data:await get(u)}}catch(e){return{ok:false}}}
 
@@ -309,7 +306,6 @@ function setMetric(id,n,note,formatter=fmt){
   $(id+'n').textContent=Number.isFinite(n)?note:'Unavailable — excluded from score';
 }
 
-// ========== MAIN LOAD ==========
 async function load(){
   const sym=$('symbol').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{5,20}$/.test(sym)){alert('Enter a valid symbol, e.g., BTCUSDT');return}
@@ -469,7 +465,6 @@ async function load(){
   }
 }
 
-// ========== LIQUIDATION STREAM ==========
 function connectLiquidationStream(sym){
   if(currentLiqSymbol===sym && socket && socket.readyState<=1) return;
   if(socket){try{socket.close()}catch(e){}}
@@ -510,7 +505,6 @@ function renderLiqs(){
   }).join('');
 }
 
-// ========== EVENTS + BOOT ==========
 $('refresh').onclick=load;
 $('symbol').addEventListener('keydown',e=>{ if(e.key==='Enter')load(); });
 
