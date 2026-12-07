@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BTC Intelligence Scanner</title>
-<!-- TradingView Advanced Chart Library -->
 <script src="https://s3.tradingview.com/tv.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#101722;--panel:#192433;--line:#2b394b;--muted:#9aabc0;--green:#28c58b;--red:#f05b70;--yellow:#f2c14e;--blue:#3b82f6}
@@ -46,8 +45,6 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right
 .star-btn.active { color: var(--yellow); }
 #starCurrent { font-size: 20px; cursor: pointer; margin-left: 8px; color: var(--muted); }
 #starCurrent.active { color: var(--yellow); }
-
-/* Timeframe Buttons for Chart */
 .tf-btns { display: flex; gap: 5px; margin-bottom: 5px; }
 .tf-btns button { padding: 4px 8px; font-size: 11px; background: #243347; border: 1px solid #3a4c63; border-radius: 5px; cursor: pointer; }
 .tf-btns button:hover { background: #3a4c63; }
@@ -126,7 +123,6 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right
      <h2 style="margin: 0;">Advanced Chart</h2>
      <button id="fullscreenBtn" style="padding: 6px 12px; font-size: 12px; background: #243347;">⛶ Fullscreen</button>
  </div>
- <!-- Chart Timeframe Buttons -->
  <div class="tf-btns">
      <button onclick="changeChartTF('15')">15m</button>
      <button onclick="changeChartTF('60')">1H</button>
@@ -136,21 +132,18 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right
  <div id="tradingview_widget"></div>
 </section>
 
-<!-- Spot CVD with 1D -->
 <section class="panel"><h2>Spot CVD · Binance Spot</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="spot1">--</div><div class="small" id="spot1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="spot4">--</div><div class="small" id="spot4n">Loading</div></div>
  <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="spot1d">--</div><div class="small" id="spot1dn">Loading</div></div>
 </div></section>
 
-<!-- Futures CVD with 1D -->
 <section class="panel"><h2>Futures CVD · Binance USDⓈ-M</h2><div class="grid">
  <div class="metric"><div class="label">1H net taker flow</div><div class="value" id="fut1">--</div><div class="small" id="fut1n">Loading</div></div>
  <div class="metric"><div class="label">4H net taker flow</div><div class="value" id="fut4">--</div><div class="small" id="fut4n">Loading</div></div>
  <div class="metric"><div class="label">1D net taker flow</div><div class="value" id="fut1d">--</div><div class="small" id="fut1dn">Loading</div></div>
 </div></section>
 
-<!-- OI Change with 1D -->
 <section class="panel"><h2>Open Interest Change</h2><div class="grid">
  <div class="metric"><div class="label">1H change</div><div class="value" id="oi1">--</div><div class="small" id="oi1n">Loading</div></div>
  <div class="metric"><div class="label">4H change</div><div class="value" id="oi4">--</div><div class="small" id="oi4n">Loading</div></div>
@@ -167,9 +160,9 @@ const fmt=n=>{if(!Number.isFinite(n))return '--';const a=Math.abs(n);const v=a>=
 const pct=n=>(Number.isFinite(n)?(n>=0?'+':'')+n.toFixed(3)+'%':'--');
 const color=(el,n)=>{el.className='value '+(n>0?'green':n<0?'red':'')};
 let socket=null,liqs=[],lastSymbol='',refreshInterval=null;
-let tvWidget = null; // Chart variable for timeframe switching
+let tvWidget = null;
 
-// --- WATCHLIST LOGIC ---
+// Watchlist Logic
 let watchlist = JSON.parse(localStorage.getItem('watchlist')) || ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'];
 function saveWatchlist() { localStorage.setItem('watchlist', JSON.stringify(watchlist)); }
 
@@ -253,7 +246,7 @@ function loadSymbol(sym) {
     $('symbol').value = sym; $('watchlistModal').style.display = 'none'; $('refresh').click();
 }
 
-// --- CHART & TIMEFRAME LOGIC ---
+// Chart Logic
 const chartPanel = document.getElementById('chart-panel');
 const fullscreenBtn = document.getElementById('fullscreenBtn');
 fullscreenBtn.addEventListener('click', () => {
@@ -280,14 +273,13 @@ function initTradingViewChart(symbol) {
     });
 }
 
-// Function to switch chart timeframe
 function changeChartTF(tf) {
     if (tvWidget) {
         tvWidget.chart().setResolution(tf);
     }
 }
 
-// --- MAIN DATA LOGIC ---
+// Main Data Logic
 async function get(url){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 async function settled(url){try{return {ok:true,data:await get(url)}}catch(error){return {ok:false,error:error.message}}}
 function cvd(klines,count){
@@ -314,12 +306,12 @@ async function load(){
  $('conn').textContent='Updating market data…';$('refresh').disabled=true;
  initTradingViewChart(sym);
 
- // Added 1D klines and 1D OI endpoints
+ // 1D এর জন্য 1h এবং limit=24 ব্যবহার করা হয়েছে
  const urls=[
   ['spot1h','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=240'],
-  ['spot1d','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1m&limit=1440'],
+  ['spot1d','https://api.binance.com/api/v3/klines?symbol='+sym+'&interval=1h&limit=24'],
   ['fut1h','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=240'],
-  ['fut1d','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1m&limit=1440'],
+  ['fut1d','https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval=1h&limit=24'],
   ['oi1','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1h&limit=5'],
   ['oi4','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=4h&limit=5'],
   ['oi1d','https://fapi.binance.com/futures/data/openInterestHist?symbol='+sym+'&period=1d&limit=2'],
@@ -333,8 +325,9 @@ async function load(){
   const sp1h=data.spot1h.ok?data.spot1h.data:null, sp1d=data.spot1d.ok?data.spot1d.data:null;
   const fu1h=data.fut1h.ok?data.fut1h.data:null, fu1d=data.fut1d.ok?data.fut1d.data:null;
   
-  const s1=sp1h?cvd(sp1h,60):NaN, s4=sp1h?cvd(sp1h,240):NaN, s1d=sp1d?cvd(sp1d,1440):NaN;
-  const f1=fu1h?cvd(fu1h,60):NaN, f4=fu1h?cvd(fu1h,240):NaN, f1d=fu1d?cvd(fu1d,1440):NaN;
+  // 1D CVD ক্যালকুলেশন ২৪টি ১ ঘণ্টার ক্যান্ডেল থেকে
+  const s1=sp1h?cvd(sp1h,60):NaN, s4=sp1h?cvd(sp1h,240):NaN, s1d=sp1d?cvd(sp1d,24):NaN;
+  const f1=fu1h?cvd(fu1h,60):NaN, f4=fu1h?cvd(fu1h,240):NaN, f1d=fu1d?cvd(fu1d,24):NaN;
   
   const o1=data.oi1.ok?oiChange(data.oi1.data):NaN, o4=data.oi4.ok?oiChange(data.oi4.data):NaN, o1d=data.oi1d.ok?oiChange(data.oi1d.data):NaN;
   const prem=data.premium.ok?data.premium.data:null, tick=data.ticker.ok?data.ticker.data:null;
@@ -350,7 +343,6 @@ async function load(){
   const change=tick?Number(tick.priceChangePercent):NaN;
   $('change').textContent=Number.isFinite(change)?'24H '+change.toFixed(2)+'%':'24H change unavailable';
   
-  // Add 1D to signal calculation
   const signals=[];
   const add=(value,weight,label)=>{if(Number.isFinite(value)&&value!==0)signals.push({value:value>0?1:-1,weight,label})};
   add(s1,6,'Spot 1H taker flow'); add(s4,8,'Spot 4H taker flow'); add(s1d,10,'Spot 1D taker flow');
