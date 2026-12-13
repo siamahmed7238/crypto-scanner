@@ -1,19 +1,19 @@
 {
-  "lastUpdated": "2026-12-12T09:02:47.298998Z",
+  "lastUpdated": "2026-12-13T03:42:46.659806Z",
   "symbols": {
     "BTCUSDT": {
-      "openInterest": 3250003.4900000137,
-      "fundingRate": -2.3001068332e-05,
-      "signal": "NEUTRAL"
+      "openInterest": 3335489.5600000126,
+      "fundingRate": -5.56193871174e-05,
+      "signal": "BULLISH"
     },
     "ETHUSDT": {
-      "openInterest": 6659558.910000012,
-      "fundingRate": -2.69634567024e-05,
+      "openInterest": 6851700.78000002,
+      "fundingRate": -1.41931499644e-05,
       "signal": "NEUTRAL"
     },
     "SOLUSDT": {
-      "openInterest": 2731334.4200000013,
-      "fundingRate": -1.6405044172e-05,
+      "openInterest": 2714699.760000001,
+      "fundingRate": 3.76713857037e-05,
       "signal": "NEUTRAL"
     }
   }
